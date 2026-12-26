@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Half-Wave & Full-Wave Rectifier Simulator</title>
+  
+  <script src="js/chart.umd.js"></script>
+  
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --panel-bg: #020617;
+      --card-bg: #1e293b;
+      --accent: #38bdf8;
+      --accent-soft: #0ea5e9;
+      --text-main: #e5e7eb;
+      --muted: #9ca3af;
+      --danger: #f97373;
+      --success: #22c55e;
+      --warning: #facc15;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px 10px 40px;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #1f2937 0, #020617 55%, #020617 100%);
+      color: var(--text-main);
+      direction: ltr;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4 { margin: 0; font-weight: 600; }
+
+    .page-header { text-align: center; margin-bottom: 20px; margin-top: 30px; }
+    .page-header h1 { font-size: 22px; color: #f8fafc; }
+    .page-header .subtitle { font-size: 13px; color: var(--muted); margin-top: 5px; }
+
+    /* Standard styling for crisp subscripts */
+    sub { font-size: 0.72em; vertical-align: sub; line-height: 0; }
+
+    /* ===== CREDITS STYLE (MATCHING TRANSISTOR SIM) ===== */
+    .creator-credit {
+      position: absolute; top: 15px; left: 20px; display: flex; align-items: center; gap: 10px;
+      background: rgba(15,23,42,0.7); padding: 6px 14px; border-radius: 10px; border: 1px solid #1f2937; z-index: 1000;
+    }
+    .creator-credit img { height: 35px; width: auto; object-fit: contain; }
+    .creator-credit span { color: #9ca3af; font-size: 13px; font-family: monospace; direction: ltr; font-weight: bold; }
+    
+    .lab-info {
+      position: absolute; top: 12px; right: 20px; display: flex; flex-direction: column; align-items: center;
+      background: rgba(15,23,42,0.7); padding: 5px 15px; border-radius: 10px; border: 1px solid #1f2937;
+      text-align: center; z-index: 1000;
+    }
+    .lab-info .title { color: #f8fafc; font-size: 16px; font-weight: bold; }
+    .lab-info .prof { color: #9ca3af; font-size: 11px; margin-top: 2px; }
+
+    .main-container {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-width: 850px; 
+      margin: 0 auto; 
+    }
+
+    .card {
+      background: radial-gradient(circle at top left, #020617 0, #020617 45%, #020617 100%);
+      border-radius: 14px;
+      border: 1px solid #1f2937;
+      padding: 18px;
+      box-shadow: 0 14px 28px rgba(15, 23, 42, 0.85);
+    }
+
+    .card-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 15px; }
+    .card-header h3 { font-size: 16px; color: #f8fafc; }
+    .card-header .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; font-size: 13px; margin-bottom: 15px;}
+    .control-group { display: flex; flex-direction: column; gap: 6px; }
+    .control-label { color: var(--muted); font-size: 12px; display: flex; justify-content: space-between;}
+    
+    select, input[type="number"] {
+      width: 100%; padding: 8px 12px; border-radius: 8px; background: #0f172a; color: var(--accent);
+      border: 1px solid #1f2937; outline: none; font-family: inherit; font-size: 13px;
+    }
+
+    input[type="range"] {
+      width: 100%; -webkit-appearance: none; height: 5px; border-radius: 999px; background: #0f172a; outline: none; direction: ltr; margin-top: 10px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent);
+      border: 2px solid #0ea5e9; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25); cursor: pointer;
+    }
+
+    .live-values { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .live-box {
+      background: #0f172a; border-radius: 10px; border: 1px solid #1e293b; padding: 10px; 
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+    }
+    .live-label { color: var(--muted); font-size: 11px; text-align: center; }
+    .live-value { font-variant-numeric: tabular-nums; direction: ltr; font-size: 16px; font-weight: bold; }
+    
+    .live-value.v-in { color: var(--accent); }
+    .live-value.v-dc { color: var(--success); }
+    .live-value.v-rms { color: var(--warning); }
+    .live-value.ripple { color: var(--danger); }
+
+    .canvas-container {
+      background: radial-gradient(circle at center, #0f172a 0, #020617 100%);
+      border-radius: 12px; border: 1px solid #1e293b;
+      box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.8);
+      padding: 10px; position: relative; display: flex; justify-content: center; align-items: center;
+      margin-bottom: 15px; height: 240px;
+    }
+    #circuitCanvas { display: block; max-width: 100%; height: 100%; }
+
+    .chart-box {
+      height: 320px; background: #020617; border-radius: 12px; border: 1px solid #111827; 
+      padding: 15px; display: flex; flex-direction: column; position: relative;
+    }
+    canvas.chart { flex: 1; width: 100% !important; height: 100% !important; }
+
+    .chart-legend { display: flex; gap: 15px; justify-content: center; margin-bottom: 10px; font-size: 12px;}
+    .legend-item { display: flex; align-items: center; gap: 6px; color: #9ca3af;}
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+    .btn {
+      border: 1px solid var(--accent); background: radial-gradient(circle at top, var(--accent-soft) 0, #0284c7 100%);
+      color: #fff; border-radius: 8px; padding: 8px 16px; font-size: 13px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: 0.2s; font-family: inherit; font-weight: bold;
+    }
+    .btn:hover { opacity: 0.9; box-shadow: 0 0 10px rgba(56, 189, 248, 0.4); }
+    .btn.secondary { border-color: #4b5563; background: #1f2937; color: #e5e7eb; }
+    .btn.secondary:hover { background: #374151; box-shadow: none; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(1); }
+
+    .table-wrapper {
+      max-height: 250px; overflow-y: auto; border-radius: 8px; border: 1px solid #1f2937; background: #0f172a; margin-bottom: 15px;
+    }
+    .table-wrapper::-webkit-scrollbar { width: 6px; }
+    .table-wrapper::-webkit-scrollbar-track { background: #020617; }
+    .table-wrapper::-webkit-scrollbar-thumb { background: var(--accent-soft); border-radius: 10px; }
+
+    table.data-table { width: 100%; border-collapse: collapse; text-align: center; }
+    table.data-table th, table.data-table td { border-bottom: 1px solid #1e293b; padding: 8px; font-variant-numeric: tabular-nums; font-size: 13px;}
+    table.data-table th { color: var(--accent); background: #020617; position: sticky; top: 0; z-index: 10; font-weight: normal;}
+    table.data-table td { color: #e5e7eb; direction: ltr; }
+    table.data-table tbody tr:hover { background: rgba(56, 189, 248, 0.1); }
+
+    .theory-box p { font-size: 13px; color: #9ca3af; line-height: 1.8; margin: 8px 0; text-align: left; }
+    .theory-box ul { list-style-type: none; padding-left: 0; margin-top: 10px; }
+    .theory-box ul li { font-size: 13px; color: #d1d5db; line-height: 1.8; position: relative; padding-left: 20px; margin-bottom: 8px; text-align: left; }
+    .theory-box ul li::before { content: "⚡"; position: absolute; left: 0; top: 2px; font-size: 11px; color: var(--warning); }
+    .theory-section-title { font-size: 15px; font-weight: bold; color: var(--accent); margin-top: 20px; margin-bottom: 8px; border-bottom: 1px solid #1f2937; padding-bottom: 5px;}
+    
+    .formula { font-family: 'Times New Roman', Times, serif; font-style: italic; font-size: 16px; color: var(--success); direction: ltr; display: inline-block;}
+    .math-block { text-align: center; margin: 10px 0; background: #0f172a; padding: 10px; border-radius: 8px; border: 1px dashed #1e293b; }
+
+    .progress-container { margin-top: 15px; }
+    .progress-bar-bg { width: 100%; height: 6px; background: #0f172a; border-radius: 999px; overflow: hidden; margin-top: 5px; border: 1px solid #1e293b;}
+    #sweepProgressBar { width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent), var(--success)); border-radius: 999px; transition: width 0.1s linear; }
+
+    @media (max-width: 650px) {
+        .creator-credit, .lab-info { position: static; margin: 0 auto 10px; justify-content: center; width: max-content; }
+        .controls-grid, .live-values { grid-template-columns: 1fr; }
+        .live-values { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Header credits and lab info -->
+  <div class="creator-credit">
+    <span>credit:@MSR_83</span>
+  </div>
+  <div class="lab-info">
+    <span class="title">Interactive Electronics Lab</span>
+    <span class="prof">Virtual Lab Demo</span>
+  </div>
+
+  <div class="page-header">
+    <h1>Half-Wave &amp; Full-Wave Rectifier Lab Simulator</h1>
+    <div class="subtitle">
+      Analysis of AC rectification and output characteristic extraction with and without capacitive filtering<br>
+      <span style="font-size: 0.95em; color: var(--muted);">Half-Wave • Center-Tapped • Bridge Rectifiers</span>
+    </div>
+  </div>
+
+  <div class="main-container">
+    
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3>Circuit &amp; Power Supply Settings</h3>
+          <div class="sub">Select the rectifier topology, transformer secondary peak voltage, and filter configuration</div>
+        </div>
+      </div>
+      
+      <div class="canvas-container">
+        <canvas id="circuitCanvas" width="800" height="240"></canvas>
+      </div>
+
+      <div class="controls-grid">
+        <div class="control-group">
+          <label class="control-label">Rectifier Topology</label>
+          <select id="rectifierType">
+            <option value="HWR">Half-Wave Rectifier (HWR)</option>
+            <option value="FWR">Center-Tapped Full-Wave (FWR)</option>
+            <option value="BR">Full-Wave Bridge Rectifier (Bridge)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label class="control-label">Output Filter Capacitor</label>
+          <select id="filterType">
+            <option value="NONE">No Filter Capacitor</option>
+            <option value="CAP">With Filter (C = 220 µF)</option>
+          </select>
+        </div>
+        <div class="control-group" style="grid-column: 1 / -1;">
+          <label class="control-label">
+            <span>Transformer Peak Voltage (V<sub>m</sub>)</span>
+            <span id="vmOutput" style="color: var(--accent); font-family: monospace; font-size: 14px;">10.0 V</span>
+          </label>
+          <input type="range" id="vmSlider" min="2" max="20" value="10" step="0.5">
+        </div>
+      </div>
+
+      <div class="live-values">
+        <div class="live-box">
+          <div class="live-label">Peak Input Voltage</div>
+          <div class="live-value v-in"><span id="lbl_Vm">0.00</span> V</div>
+        </div>
+        <div class="live-box">
+          <div class="live-label">Average Voltage (V<sub>DC</sub>)</div>
+          <div class="live-value v-dc"><span id="lbl_Vdc">0.00</span> V</div>
+        </div>
+        <div class="live-box">
+          <div class="live-label">RMS Output Voltage (V<sub>RMS</sub>)</div>
+          <div class="live-value v-rms"><span id="lbl_Vrms">0.00</span> V</div>
+        </div>
+        <div class="live-box">
+          <div class="live-label">Ripple Factor (r)</div>
+          <div class="live-value ripple"><span id="lbl_Ripple">0.00</span> %</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3>Digital Oscilloscope (Waveforms)</h3>
+          <div class="sub">Simultaneous display of AC input voltage and rectified output voltage</div>
+        </div>
+      </div>
+      <div class="chart-box">
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background: #38bdf8; box-shadow: 0 0 8px #38bdf8;"></div><span>Input Voltage (V<sub>in</sub>)</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background: #22c55e; box-shadow: 0 0 8px #22c55e;"></div><span>Output Voltage (V<sub>out</sub>)</span></div>
+        </div>
+        <canvas class="chart" id="oscChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3>Data Logging &amp; Voltage Sweep</h3>
+          <div class="sub">Automatically record characteristic values for Lab Manual Tables 1 and 2</div>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button class="btn" id="btnSweep">⚡ Start Auto Sweep</button>
+            <button class="btn secondary" id="btnClear">🗑 Clear</button>
+        </div>
+      </div>
+
+      <div class="progress-container">
+        <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--muted);">
+            <span id="sweepStatus">Ready to start...</span>
+            <span id="sweepPercent">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+            <div id="sweepProgressBar"></div>
+        </div>
+      </div>
+
+      <div class="theory-section-title" style="font-size: 14px; margin-top: 15px;">Data Table for Current Configuration (With / Without Filter)</div>
+      <div class="table-wrapper">
+        <table class="data-table" id="dataTable">
+          <thead id="tableHead">
+            </thead>
+          <tbody id="tableBody">
+            </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3>Summary of Equations &amp; Lab Theory</h3>
+        </div>
+      </div>
+      <div class="theory-box">
+        <div class="theory-section-title">Fundamentals of Rectification</div>
+        <ul>
+            <li>To produce a <span class="formula">DC</span> voltage from an alternating <span class="formula">AC</span> source, the current must first be redirected so that it has a non-zero average DC component. Unwanted fluctuations (ripple) are then attenuated by filters.</li>
+        </ul>
+
+        <div class="theory-section-title">1. Half-Wave Rectifier (HWR)</div>
+        <p>In a half-wave rectifier circuit, the mains AC supply feeds a step-down transformer. All positive half-cycles of the secondary waveform pass through the diode, while all negative half-cycles are blocked. The peak output voltage is slightly lower than the input peak due to the diode's forward voltage drop.</p>
+
+        <div class="theory-section-title">2. Center-Tapped Full-Wave Rectifier (FWR)</div>
+        <p>This topology uses a center-tapped transformer and two diodes. During the positive half-cycle of the secondary voltage, the upper diode is forward-biased and the lower diode is reverse-biased. During the negative half-cycle, polarity reverses and the lower diode conducts. As a result, current flows through the load resistor in the same direction during both half-cycles.</p>
+
+        <div class="theory-section-title">3. Full-Wave Bridge Rectifier</div>
+        <p>The primary advantage of the bridge rectifier is that it does not require a center-tapped transformer, reducing size and cost. During the positive half-cycle, two opposite diodes conduct in series while the other two remain reverse-biased. During the negative half-cycle, the pairs swap roles, maintaining unidirectional current through the load resistor.</p>
+
+        <div class="theory-section-title">Mathematical Relations (Without Filter Capacitor)</div>
+        <ul>
+            <li><b>DC Voltage (V<sub>DC</sub>):</b> <span class="formula">V<sub>DC</sub> = V<sub>m</sub> / &pi;</span> for half-wave and <span class="formula">V<sub>DC</sub> = 2V<sub>m</sub> / &pi;</span> for full-wave rectification.</li>
+            <li><b>RMS Voltage (V<sub>RMS</sub>):</b> <span class="formula">V<sub>RMS</sub> = V<sub>m</sub> / 2</span> for half-wave and <span class="formula">V<sub>RMS</sub> = V<sub>m</sub> / &radic;2</span> for full-wave rectification.</li>
+            <li><b>Ripple Factor (r):</b> The ratio of the AC ripple component to the DC voltage, given by:
+                <div class="math-block">
+                    <span class="formula">r = &radic;[ ( V<sub>RMS</sub> / V<sub>DC</sub> )<sup>2</sup> - 1 ]</span>
+                </div>
+            </li>
+        </ul>
+
+        <div class="theory-section-title">Effect of Capacitive Filtering</div>
+        <ul>
+            <li>The simplest and lowest-cost filter is a capacitive filter, where a large capacitor is connected in shunt (parallel) with the load resistor.</li>
+            <li>The capacitor charges up to the peak voltage and, once the input drops below the peak, discharges slowly through the load resistor to reduce voltage droop.</li>
+            <li>Assuming a sawtooth ripple approximation, the RMS ripple voltage is: <span class="formula">V<sub>r,RMS</sub> = V<sub>r,PP</sub> / (2&radic;3)</span>.</li>
+            <li>With the filter connected, the average DC output voltage is approximately: <span class="formula">V<sub>DC</sub> = V<sub>m</sub> - (V<sub>r,PP</sub> / 2)</span>.</li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let chartInstance = null;
+    let currentData = { t: [], vin: [], vout: [] };
+    let metrics = { Vm: 0, Vdc: 0, Vrms: 0, Vrpp: 0, Ripple: 0 };
+    
+    const ui = {
+        type: document.getElementById('rectifierType'),
+        filter: document.getElementById('filterType'),
+        vm: document.getElementById('vmSlider'),
+        vmOut: document.getElementById('vmOutput'),
+        lblVm: document.getElementById('lbl_Vm'),
+        lblVdc: document.getElementById('lbl_Vdc'),
+        lblVrms: document.getElementById('lbl_Vrms'),
+        lblRipple: document.getElementById('lbl_Ripple'),
+        canvas: document.getElementById('circuitCanvas'),
+        ctx: document.getElementById('circuitCanvas').getContext('2d'),
+        tableHead: document.getElementById('tableHead'),
+        tableBody: document.getElementById('tableBody'),
+        btnSweep: document.getElementById('btnSweep'),
+        btnClear: document.getElementById('btnClear'),
+        sweepProgress: document.getElementById('sweepProgressBar'),
+        sweepStatus: document.getElementById('sweepStatus'),
+        sweepPercent: document.getElementById('sweepPercent')
+    };
+
+    const R_load = 1000; 
+    const C_filter = 220e-6; 
+    const f = 50; 
+    const V_diode = 0.7; 
+    const w = 2 * Math.PI * f;
+
+    function init() {
+        initChart();
+        updateTableHeaders();
+        
+        ui.type.addEventListener('change', runSimulation);
+        ui.filter.addEventListener('change', () => {
+            updateTableHeaders();
+            runSimulation();
+        });
+        ui.vm.addEventListener('input', (e) => {
+            ui.vmOut.innerText = parseFloat(e.target.value).toFixed(1) + " V";
+            runSimulation();
+        });
+        
+        ui.btnSweep.addEventListener('click', runSweep);
+        ui.btnClear.addEventListener('click', () => { ui.tableBody.innerHTML = ''; });
+
+        runSimulation();
+    }
+
+    // ==========================================
+    // Circuit Element Drawing Helpers
+    // ==========================================
+
+    // Horizontal diode (left to right)
+    // Current flows in the positive x direction
+    function drawDiodeH(ctx, x, y) {
+        const L = 22; // half total length
+        ctx.save();
+        ctx.translate(x, y);
+        // Clear background under diode
+        ctx.clearRect(-L - 2, -14, (L + 2) * 2, 28);
+        // Input lead
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(-8, 0); ctx.stroke();
+        // Diode triangle
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-8, -10); ctx.lineTo(8, 0); ctx.lineTo(-8, 10); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Cathode bar (vertical)
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(8, -11); ctx.lineTo(8, 11); ctx.stroke();
+        // Output lead
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(L, 0); ctx.stroke();
+        ctx.restore();
+    }
+
+    // Vertical diode: dir=+1 means current flows down, dir=-1 means up
+    function drawDiodeV(ctx, x, y, dir) {
+        const L = 22;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+        ctx.clearRect(-L - 2, -14, (L + 2) * 2, 28);
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(-8, 0); ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-8, -10); ctx.lineTo(8, 0); ctx.lineTo(-8, 10); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(8, -11); ctx.lineTo(8, 11); ctx.stroke();
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(L, 0); ctx.stroke();
+        ctx.restore();
+    }
+
+    // Diagonal diode for bridge rectifier - angle: current flow angle
+    function drawDiodeDiag(ctx, x, y, angle) {
+        const L = 43;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        // Removed clearRect so adjacent wires are not erased
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(-8, 0); ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-8, -10); ctx.lineTo(8, 0); ctx.lineTo(-8, 10); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(8, -11); ctx.lineTo(8, 11); ctx.stroke();
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(L, 0); ctx.stroke();
+        ctx.restore();
+    }
+
+    // Resistor (IEC standard rectangle)
+    function drawResistor(ctx, x, y1, y2) {
+        const pad = 18;
+        const bw = 14, bh = (y2 - y1) - 2 * pad;
+        ctx.beginPath();
+        ctx.moveTo(x, y1);
+        ctx.lineTo(x, y1 + pad);
+        ctx.stroke();
+        ctx.strokeRect(x - bw, y1 + pad, bw * 2, bh);
+        ctx.beginPath();
+        ctx.moveTo(x, y1 + pad + bh);
+        ctx.lineTo(x, y2);
+        ctx.stroke();
+    }
+
+    // Capacitor
+    function drawCapacitor(ctx, x, y1, y2) {
+        const pad = 18, gap = 5;
+        const mid = (y1 + y2) / 2;
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y1); ctx.lineTo(x, mid - gap);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x - 20, mid - gap); ctx.lineTo(x + 20, mid - gap);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x - 20, mid + gap); ctx.lineTo(x + 20, mid + gap);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, mid + gap); ctx.lineTo(x, y2);
+        ctx.stroke();
+    }
+
+    // Transformer
+    function drawTransformer(ctx, x1, x2, y1, y2, hasCenterTap) {
+        const cy = (y1 + y2) / 2;
+        const coreX1 = x1 + (x2 - x1) * 0.42;
+        const coreX2 = x1 + (x2 - x1) * 0.58;
+        const coilR = 10;
+        const coils = 4;
+        const totalH = y2 - y1;
+        const coilSpan = totalH / coils;
+
+        // Primary winding (left)
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < coils; i++) {
+            const cy_coil = y1 + coilSpan * i + coilSpan / 2;
+            ctx.arc(coreX1, cy_coil, coilR, Math.PI * 0.5, Math.PI * 1.5, true);
+        }
+        ctx.stroke();
+        // Top and bottom leads of primary winding
+        ctx.beginPath();
+        ctx.moveTo(x1, y1); ctx.lineTo(coreX1, y1);
+        ctx.moveTo(x1, y2); ctx.lineTo(coreX1, y2);
+        ctx.stroke();
+
+        // Secondary winding (right)
+        ctx.beginPath();
+        for (let i = 0; i < coils; i++) {
+            const cy_coil = y1 + coilSpan * i + coilSpan / 2;
+            ctx.arc(coreX2, cy_coil, coilR, Math.PI * 0.5, Math.PI * 1.5);
+        }
+        ctx.stroke();
+        // Top and bottom leads of secondary winding
+        ctx.beginPath();
+        ctx.moveTo(coreX2, y1); ctx.lineTo(x2, y1);
+        ctx.moveTo(coreX2, y2); ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Magnetic core
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(coreX1 + coilR + 2, y1 + 4); ctx.lineTo(coreX1 + coilR + 2, y2 - 4);
+        ctx.moveTo(coreX2 - coilR - 2, y1 + 4); ctx.lineTo(coreX2 - coilR - 2, y2 - 4);
+        ctx.stroke();
+
+        // Center tap for FWR
+        if (hasCenterTap) {
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.moveTo(coreX2, cy); ctx.lineTo(x2, cy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            // Center tap node dot
+            ctx.beginPath();
+            ctx.arc(x2, cy, 4, 0, 2 * Math.PI);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fill();
+        }
+    }
+
+    // --- Circuit Schematic Dispatcher ---
+    function drawSchematic(type, hasFilter) {
+        const ctx = ui.ctx;
+        const W = ui.canvas.width;
+        const H = ui.canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        if (type === 'HWR') drawHWR(ctx, W, H, hasFilter);
+        else if (type === 'FWR') drawFWR(ctx, W, H, hasFilter);
+        else if (type === 'BR')  drawBR(ctx, W, H, hasFilter);
+    }
+
+    // ---- Half-Wave Rectifier ----
+    function drawHWR(ctx, W, H, hasFilter) {
+        const y1 = 70, y2 = 180;
+        const xT_L = 30, xT_R = 200;   // Transformer bounds
+        const xR = hasFilter ? 680 : 720; // Resistor X
+        const xC = xR - 100;             // Capacitor X
+
+        drawTransformer(ctx, xT_L, xT_R, y1, y2, false);
+
+        // Transformer label
+        ctx.fillStyle = '#9ca3af'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('230V / 6V', (xT_L + xT_R) / 2, y2 + 18);
+        ctx.textAlign = 'left';
+
+        // Top rail (with diode)
+        ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(xT_R, y1); ctx.lineTo(xT_R + 60, y1);
+        ctx.stroke();
+        drawDiodeH(ctx, xT_R + 60 + 22, y1);
+        ctx.beginPath();
+        ctx.moveTo(xT_R + 60 + 44, y1); ctx.lineTo(xR, y1);
+        ctx.stroke();
+
+        // Return rail (bottom)
+        ctx.beginPath();
+        ctx.moveTo(xT_R, y2); ctx.lineTo(xR, y2);
+        ctx.stroke();
+
+        // Diode label
+        ctx.fillStyle = '#ef4444'; ctx.font = '12px sans-serif';
+        ctx.fillText('D₁', xT_R + 60 + 16, y1 - 14);
+
+        // Capacitor and resistor
+        if (hasFilter) {
+            drawCapacitor(ctx, xC, y1, y2);
+            ctx.fillStyle = '#22c55e'; ctx.font = '12px sans-serif';
+            ctx.fillText('220µF', xC + 24, (y1 + y2) / 2 + 4);
+            ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(xC, y1); ctx.lineTo(xR, y1);
+            ctx.moveTo(xC, y2); ctx.lineTo(xR, y2);
+            ctx.stroke();
+            dot(ctx, xC, y1); dot(ctx, xC, y2);
+        }
+        ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+        drawResistor(ctx, xR, y1, y2);
+        ctx.fillStyle = '#eab308'; ctx.font = '13px sans-serif';
+        ctx.fillText('R=1kΩ', xR + 18, (y1 + y2) / 2 + 5);
+
+        // AC source (left)
+        drawACSrc(ctx, xT_L+40, y1, y2);
+    }
+
+    // ---- Center-Tapped Full-Wave Rectifier ----
+    function drawFWR(ctx, W, H, hasFilter) {
+        const y1 = 55, y2 = 195, yMid = (y1 + y2) / 2;
+        const xT_L = 30, xT_R = 195;
+        const xR = hasFilter ? 670 : 710;
+        const xC = xR - 100;
+        const xJoin = xT_R + 120; // Diode cathode junction
+
+        drawTransformer(ctx, xT_L, xT_R, y1, y2, true);
+        ctx.fillStyle = '#9ca3af'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('230V / 6-0-6V', (xT_L + xT_R) / 2, y2 + 18);
+        ctx.textAlign = 'left';
+
+        // Center-tap label
+        ctx.fillStyle = '#38bdf8'; ctx.font = '11px sans-serif';
+        ctx.fillText('CT (0V)', xT_R + 6, yMid - 6);
+
+        ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+
+        // Top rail -> Diode D1 -> positive output rail
+        ctx.beginPath(); ctx.moveTo(xT_R, y1); ctx.lineTo(xT_R + 50, y1); ctx.stroke();
+        drawDiodeH(ctx, xT_R + 50 + 22, y1);
+        ctx.beginPath(); ctx.moveTo(xT_R + 50 + 44, y1); ctx.lineTo(xJoin, y1); ctx.stroke();
+        ctx.fillStyle = '#ef4444'; ctx.font = '12px sans-serif';
+        ctx.fillText('D₁', xT_R + 62, y1 - 14);
+
+        // Bottom rail -> Diode D2 -> positive output rail
+        ctx.beginPath(); ctx.moveTo(xT_R, y2); ctx.lineTo(xT_R + 50, y2); ctx.stroke();
+        drawDiodeH(ctx, xT_R + 50 + 22, y2);
+        ctx.beginPath(); ctx.moveTo(xT_R + 50 + 44, y2); ctx.lineTo(xJoin, y2); ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText('D₂', xT_R + 62, y2 + 16);
+
+        // Connect diode outputs to top positive rail
+        ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(xJoin, y1); ctx.lineTo(xJoin, y2); // Vertical summing wire
+        ctx.moveTo(xJoin, y1); ctx.lineTo(xR, y1);    // Positive output rail
+        ctx.stroke();
+        dot(ctx, xJoin, y1); dot(ctx, xJoin, y2);
+
+        // Center tap -> return (negative) rail
+        ctx.beginPath();
+        ctx.moveTo(xT_R, yMid); ctx.lineTo(xR + 14, yMid); // Ground return wire
+        ctx.stroke();
+
+        // Capacitor and resistor between y1 and yMid
+        const rY2 = yMid;
+        if (hasFilter) {
+            drawCapacitor(ctx, xC, y1, rY2);
+            ctx.fillStyle = '#22c55e'; ctx.font = '12px sans-serif';
+            ctx.fillText('220µF', xC + 24, (y1 + rY2) / 2 + 4);
+            ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(xC, y1); ctx.lineTo(xR, y1);
+            ctx.moveTo(xC, rY2); ctx.lineTo(xR, rY2);
+            ctx.stroke();
+            dot(ctx, xC, y1); dot(ctx, xC, rY2);
+        }
+        ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+        drawResistor(ctx, xR, y1, rY2);
+        ctx.fillStyle = '#eab308'; ctx.font = '13px sans-serif';
+        ctx.fillText('R=1kΩ', xR + 18, (y1 + rY2) / 2 + 5);
+
+        drawACSrc(ctx, xT_L+40, y1, y2);
+    }
+
+// ---- Full-Wave Bridge Rectifier ----
+    function drawBR(ctx, W, H, hasFilter) {
+        // Diode bridge: standard diamond
+        // Nodes: AC on left/right, DC+ on top, DC- on bottom
+        const xT_L = 25, xT_R = 175;
+        const y1 = 60, y2 = 190;
+
+        // Diamond center
+        const cx = 330, cy = (y1 + y2) / 2; // 125
+        const sz = 60; // half-diagonal
+
+        // Diamond nodes
+        const gTop   = {x: cx,      y: cy - sz}; // DC+
+        const gBot   = {x: cx,      y: cy + sz}; // DC-
+        const gLeft  = {x: cx - sz, y: cy};      // AC top input
+        const gRight = {x: cx + sz, y: cy};      // AC bottom input
+
+        const xR = hasFilter ? 660 : 700;
+        const xC = xR - 100;
+        const outY1 = gTop.y, outY2 = gBot.y;
+
+        drawTransformer(ctx, xT_L, xT_R, y1, y2, false);
+        ctx.fillStyle = '#9ca3af'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('230V / 6V', (xT_L + xT_R) / 2, y2 + 18);
+        ctx.textAlign = 'left';
+
+        ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+
+        // Upper AC input wire (90-degree routing)
+        ctx.beginPath();
+        ctx.moveTo(xT_R, y1); 
+        ctx.lineTo(gLeft.x - 20, y1); 
+        ctx.lineTo(gLeft.x - 20, gLeft.y);
+        ctx.lineTo(gLeft.x, gLeft.y);
+        ctx.stroke();
+
+        // Lower AC input wire (90-degree routing + bridge jump over DC wire)
+        ctx.beginPath();
+        ctx.moveTo(gRight.x, gRight.y);
+        ctx.lineTo(gRight.x, gBot.y - 6); // straight down to negative wire edge
+        ctx.arc(gRight.x, gBot.y, 6, -Math.PI/2, Math.PI/2, true); // semicircular jump over wire
+        ctx.lineTo(gRight.x, y2 + 20); // route below transformer
+        ctx.lineTo(xT_R + 15, y2 + 20); // horizontal return toward transformer
+        ctx.lineTo(xT_R + 15, y2); // rise to terminal level
+        ctx.lineTo(xT_R, y2); // connect to terminal
+        ctx.stroke();
+
+        // Four diamond edges with diodes
+        // D1: gLeft -> gTop (upward flow)
+        drawDiodeDiag(ctx, (gLeft.x + gTop.x) / 2, (gLeft.y + gTop.y) / 2,
+            Math.atan2(gTop.y - gLeft.y, gTop.x - gLeft.x));
+        ctx.fillStyle = '#ef4444'; ctx.font = '11px sans-serif';
+        ctx.fillText('D₁', (gLeft.x + gTop.x)/2 - 26, (gLeft.y + gTop.y)/2 - 8);
+
+        // D2: gBot -> gLeft
+        drawDiodeDiag(ctx, (gBot.x + gLeft.x) / 2, (gBot.y + gLeft.y) / 2,
+            Math.atan2(gLeft.y - gBot.y, gLeft.x - gBot.x));
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText('D₂', (gBot.x + gLeft.x)/2 - 30, (gBot.y + gLeft.y)/2 + 16);
+
+        // D3: gRight -> gTop (upward flow)
+        drawDiodeDiag(ctx, (gRight.x + gTop.x) / 2, (gRight.y + gTop.y) / 2,
+            Math.atan2(gTop.y - gRight.y, gTop.x - gRight.x));
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText('D₃', (gRight.x + gTop.x)/2 + 8, (gRight.y + gTop.y)/2 - 8);
+
+        // D4: gBot -> gRight
+        drawDiodeDiag(ctx, (gBot.x + gRight.x) / 2, (gBot.y + gRight.y) / 2,
+            Math.atan2(gRight.y - gBot.y, gRight.x - gBot.x));
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText('D₄', (gBot.x + gRight.x)/2 + 8, (gBot.y + gRight.y)/2 + 16);
+
+        // Nodes
+        [gTop, gBot, gLeft, gRight].forEach(g => dot(ctx, g.x, g.y));
+
+        // DC+ output wire (from gTop horizontally to load resistor)
+        ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(gTop.x, gTop.y); ctx.lineTo(gTop.x, outY1); ctx.lineTo(xR, outY1);
+        ctx.stroke();
+
+        // DC- output wire (from gBot horizontally to load resistor)
+        ctx.beginPath();
+        ctx.moveTo(gBot.x, gBot.y); ctx.lineTo(gBot.x, outY2); ctx.lineTo(xR, outY2);
+        ctx.stroke();
+
+        // Filter capacitor
+        if (hasFilter) {
+            drawCapacitor(ctx, xC, outY1, outY2);
+            ctx.fillStyle = '#22c55e'; ctx.font = '12px sans-serif';
+            ctx.fillText('220µF', xC + 24, cy + 4);
+            ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(xC, outY1); ctx.lineTo(xR, outY1);
+            ctx.moveTo(xC, outY2); ctx.lineTo(xR, outY2);
+            ctx.stroke();
+            dot(ctx, xC, outY1); dot(ctx, xC, outY2);
+        }
+
+        ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+        drawResistor(ctx, xR, outY1, outY2);
+        ctx.fillStyle = '#eab308'; ctx.font = '13px sans-serif';
+        ctx.fillText('R=1kΩ', xR + 18, cy + 5);
+
+        drawACSrc(ctx, xT_L+40, y1, y2);
+    }
+
+    // AC source (circle with sine wave)
+    function drawACSrc(ctx, xRight, y1, y2) {
+        const cy = (y1 + y2) / 2;
+        const r = 22;
+        const xc = xRight - r - 4;
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(xc, cy, r, 0, 2 * Math.PI); ctx.stroke();
+        // Sine wave inside circle
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+            const t = (i / 40) * Math.PI * 2 - Math.PI;
+            const px = xc + (t / Math.PI) * (r - 6);
+            const py = cy - Math.sin(t) * (r - 10);
+            i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+    }
+
+    function dot(ctx, x, y) {
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, 2 * Math.PI);
+        ctx.fillStyle = '#e5e7eb';
+        ctx.fill();
+    }
+
+    function runSimulation() {
+        const type = ui.type.value;
+        const hasFilter = ui.filter.value === 'CAP';
+        const Vm = parseFloat(ui.vm.value);
+        
+        drawSchematic(type, hasFilter);
+
+        const dt = 0.0001; 
+        let t = 0;
+        let vout_current = 0;
+        
+        let t_plot = [], vin_plot = [], vout_plot = [];
+        let sum_Vout = 0, sum_Vout2 = 0;
+        let max_Vout = 0, min_Vout = 9999;
+        let count_points = 0;
+
+        for (let step = 0; step < 1000; step++) {
+            t = step * dt;
+            let Vin = Vm * Math.sin(w * t);
+            let Vrect = 0;
+
+            if (type === 'HWR') {
+                Vrect = Vin > V_diode ? Vin - V_diode : 0;
+            } else if (type === 'FWR') {
+                let Vin2 = -Vin; 
+                Vrect = Math.max(Vin - V_diode, Vin2 - V_diode, 0);
+            } else if (type === 'BR') {
+                Vrect = Math.abs(Vin) > 2 * V_diode ? Math.abs(Vin) - 2 * V_diode : 0;
+            }
+
+            if (hasFilter) {
+                if (Vrect > vout_current) {
+                    vout_current = Vrect; 
+                } else {
+                    vout_current = vout_current * Math.exp(-dt / (R_load * C_filter)); 
+                }
+            } else {
+                vout_current = Vrect;
+            }
+
+            if (t >= 0.04) {
+                let displayTime = (t - 0.04) * 1000; 
+                t_plot.push(displayTime);
+                vin_plot.push(Vin);
+                vout_plot.push(vout_current);
+
+                sum_Vout += vout_current;
+                sum_Vout2 += (vout_current * vout_current);
+                if (vout_current > max_Vout) max_Vout = vout_current;
+                if (vout_current < min_Vout) min_Vout = vout_current;
+                count_points++;
+            }
+        }
+
+        let Vdc = sum_Vout / count_points;
+        let Vrms_out = Math.sqrt(sum_Vout2 / count_points);
+        let Vac_sq = Vrms_out*Vrms_out - Vdc*Vdc;
+        let Vac_rms = Vac_sq > 0 ? Math.sqrt(Vac_sq) : 0;
+        let ripple = Vdc > 0 ? (Vac_rms / Vdc) * 100 : 0;
+        let Vrpp = hasFilter ? (max_Vout - min_Vout) : 0;
+
+        metrics = { Vm: Vm, Vdc: Vdc, Vrms: Vrms_out, Vrpp: Vrpp, Ripple: ripple };
+        
+        ui.lblVm.innerText = Vm.toFixed(2);
+        ui.lblVdc.innerText = Vdc.toFixed(2);
+        ui.lblVrms.innerText = Vrms_out.toFixed(2);
+        ui.lblRipple.innerText = ripple.toFixed(1);
+
+        currentData.t = t_plot;
+        currentData.vin = vin_plot;
+        currentData.vout = vout_plot;
+        updateChartDisplay();
+    }
+
+    function initChart() {
+        const ctx = document.getElementById('oscChart').getContext('2d');
+        chartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: 'Vin', data: [], borderColor: 'rgba(56, 189, 248, 0.4)', borderWidth: 2, pointRadius: 0, tension: 0.1 },
+                    { label: 'Vout', data: [], borderColor: '#22c55e', borderWidth: 2.5, pointRadius: 0, tension: 0.1, backgroundColor: 'rgba(34, 197, 94, 0.1)', fill: true }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                animation: { duration: 0 }, 
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { title: { display: true, text: "Time (ms)", color: "#9ca3af" }, ticks: { color: "#9ca3af", maxTicksLimit: 10 }, grid: { color: "#1f2937" } },
+                    y: { title: { display: true, text: "Voltage (V)", color: "#9ca3af" }, ticks: { color: "#9ca3af" }, grid: { color: "#1f2937" } }
+                }
+            }
+        });
+    }
+
+    function updateChartDisplay() {
+        if (!chartInstance) return;
+        chartInstance.data.labels = currentData.t.map(v => v.toFixed(1));
+        chartInstance.data.datasets[0].data = currentData.vin;
+        chartInstance.data.datasets[1].data = currentData.vout;
+        chartInstance.update();
+    }
+
+    function updateTableHeaders() {
+        const hasFilter = ui.filter.value === 'CAP';
+        let html = '';
+        if (hasFilter) {
+            html = `<tr><th>V<sub>m</sub> (V)</th><th>V<sub>r,PP</sub> (V)</th><th>V<sub>r,RMS</sub> (V)</th><th>V<sub>DC</sub> (V)</th><th>Ripple Factor r (%)</th></tr>`;
+        } else {
+            html = `<tr><th>V<sub>m</sub> (V)</th><th>V<sub>RMS</sub> (V)</th><th>V<sub>DC</sub> (V)</th><th>Ripple Factor r (%)</th></tr>`;
+        }
+        ui.tableHead.innerHTML = html;
+        ui.tableBody.innerHTML = ''; 
+    }
+
+    function appendTableRow() {
+        const hasFilter = ui.filter.value === 'CAP';
+        let row = document.createElement("tr");
+        if (hasFilter) {
+            let vr_rms = metrics.Vrpp / (2 * Math.sqrt(3)); 
+            row.innerHTML = `
+                <td>${metrics.Vm.toFixed(2)}</td>
+                <td>${metrics.Vrpp.toFixed(2)}</td>
+                <td>${vr_rms.toFixed(2)}</td>
+                <td>${metrics.Vdc.toFixed(2)}</td>
+                <td style="color:var(--danger)">${metrics.Ripple.toFixed(1)}</td>
+            `;
+        } else {
+            row.innerHTML = `
+                <td>${metrics.Vm.toFixed(2)}</td>
+                <td>${metrics.Vrms.toFixed(2)}</td>
+                <td>${metrics.Vdc.toFixed(2)}</td>
+                <td style="color:var(--danger)">${metrics.Ripple.toFixed(1)}</td>
+            `;
+        }
+        ui.tableBody.appendChild(row);
+        
+        const wrapper = document.querySelector('.table-wrapper');
+        wrapper.scrollTop = wrapper.scrollHeight;
+    }
+
+    function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+    async function runSweep() {
+        ui.btnSweep.disabled = true;
+        ui.tableBody.innerHTML = '';
+        ui.sweepStatus.innerText = "Sweeping voltage...";
+        
+        const steps = 15;
+        const minV = 2.0;
+        const maxV = 20.0;
+        const stepV = (maxV - minV) / steps;
+
+        for (let i = 0; i <= steps; i++) {
+            let currentV = minV + (i * stepV);
+            ui.vm.value = currentV;
+            ui.vmOut.innerText = currentV.toFixed(1) + " V";
+            
+            runSimulation(); 
+            appendTableRow(); 
+            
+            let progress = (i / steps) * 100;
+            ui.sweepPercent.innerText = Math.round(progress) + "%";
+            ui.sweepProgress.style.width = progress + "%";
+
+            await sleep(150); 
+        }
+
+        ui.sweepStatus.innerText = "Voltage sweep completed successfully.";
+        ui.btnSweep.disabled = false;
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+
+  </script>
+</body>
+</html>
